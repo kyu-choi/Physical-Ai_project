@@ -1,0 +1,58 @@
+# Real TurtleBot image overlay configuration.
+# Uses the physical TurtleBot camera topics and the non-namespaced virtual monster state topic.
+image_topic: /image_raw
+camera_info_topic: /camera_info
+state_topic: /virtual_monster_states
+output_topic: /image_monster_base
+camera_frame: camera
+projection_model: x_forward
+fallback_horizontal_fov_deg: 60.0
+
+# Close-range projection tuning.
+# Keep min_depth small because the sprite is clamped by sprite_max_px below.
+min_depth: 0.08
+max_depth: 8.0
+
+# Near guard is disabled by default for this diagnostic build.
+# Close-range stability is handled by ground-anchor fallback and screen clamping.
+near_overlay_guard_enabled: false
+near_overlay_skip_distance: 0.08
+near_overlay_skip_depth: 0.08
+near_overlay_skip_clearance: 0.03
+max_sprite_screen_ratio: 0.95
+raw_sprite_skip_screen_ratio: 6.00
+
+# Drawing behavior.
+sprite_anchor_mode: center
+ground_anchor_fallback_to_center: true
+clamp_sprite_to_screen: true
+
+max_state_age_sec: 1.0
+tf_timeout_sec: 0.05
+sprite_path: assets/monster.png
+sprite_sequence_enabled: true
+sprite_sequence_dir: assets/monster_idle
+sprite_sequence_pattern: monster_*.png
+sprite_sequence_fps: 6.0
+sprite_alpha: 0.95
+# Escape uses the same projection/anchor/scale pipeline as monsters.
+# The virtual radius/height in real_virtual_obstacles.yaml controls its screen size.
+escape_sprite_path: assets/escape_portal.png
+escape_sprite_alpha: 0.95
+sprite_min_px: 20
+sprite_max_px: 180
+sprite_width_scale: 1.00
+sprite_height_scale: 0.85
+publish_passthrough_when_empty: true
+debug_draw_bbox: false
+
+# Debug output. Disable debug_overlay_summary if logs are too noisy.
+debug_skip_reasons: true
+debug_overlay_summary: false
+
+# Occlusion still defaults to enabled so wall-behind-monster hiding is preserved.
+occlusion_enabled: true
+# Fallback only. Real runs should pass map_yaml:=/absolute/path/to/map.yaml from launch.
+map_yaml: ''
+unknown_is_blocked: true
+occlusion_check_step: 0.04

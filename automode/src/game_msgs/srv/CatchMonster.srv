@@ -1,0 +1,4 @@
+int32 monster_id
+---
+bool success
+string message

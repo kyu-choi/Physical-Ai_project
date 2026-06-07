@@ -1,0 +1,43 @@
+# ROS2 colcon 빌드 산출물
+build/
+install/
+log/
+.colcon/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.pytest_cache/
+.ipynb_checkpoints/
+
+
+# C/C++ 빌드
+*.o
+*.so
+*.a
+*.cmake
+CMakeCache.txt
+CMakeFiles/
+
+# 에디터
+.vscode/
+.idea/
+.claude/
+*.code-workspace
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ROS bag 파일
+*.bag
+*.db3
+
+# Gazebo 캐시
+.gazebo/
+

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual Hunt · TurtleBot Monster Hunt</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="arcade-body play-page">
+  <main class="game-shell">
+    <header class="play-header">
+      <div>
+        <span class="level-label">STAGE 01 · REAL WORLD</span>
+        <h1>MANUAL MONSTER HUNT</h1>
+      </div>
+      <button class="arcade-button danger compact" onclick="stopAndHome()">EXIT GAME</button>
+    </header>
+
+    <section class="hud-bar manual-hud">
+      <div class="hud-cell"><span>SCORE</span><strong id="hud-score">000000</strong></div>
+      <div class="hud-cell"><span>KILL</span><strong id="hud-kill">0 / 3</strong></div>
+      <div class="hud-cell"><span>TIME</span><strong id="hud-time">00:00</strong></div>
+      <div class="hud-cell"><span>STATUS</span><strong id="hud-status">HUNTING</strong></div>
+      <div class="hud-cell mission-cell"><span>MISSION</span><strong id="hud-mission">FIND & ATTACK</strong></div>
+    </section>
+
+    <section class="manual-game-layout">
+      <article class="arcade-panel camera-panel">
+        <div class="panel-heading"><span>● LIVE FEED</span><strong>CAM-01</strong></div>
+        <div id="camera-stage" class="camera-stage">
+          <img id="robot-camera" class="video-frame" src="/api/manual/video" alt="Robot camera stream">
+          <div class="camera-grid"></div>
+          <div class="crosshair" aria-hidden="true"><i></i><b></b></div>
+          <div class="target-label">TARGET LOCK</div>
+          <div id="hit-popup" class="hit-popup">HIT!</div>
+          <div id="camera-overlay" class="setup-overlay camera-loading-overlay">
+            <div class="pixel-loader"><i></i><i></i><i></i><i></i></div>
+            <strong>CAMERA CONNECTING</strong>
+            <span id="camera-loading-text">카메라 이미지를 기다리고 있습니다...</span>
+          </div>
+        </div>
+      </article>
+
+      <aside class="arcade-panel controls-panel">
+        <div class="panel-heading"><span>PLAYER CONTROLS</span><strong>P1</strong></div>
+        <div class="key-guide">
+          <div class="key-row"><kbd data-key="w">W</kbd></div>
+          <div class="key-row"><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd></div>
+          <span>WASD 또는 방향키 · SPACE 정지</span>
+        </div>
+        <div class="pressed-key">INPUT <strong id="pressed-key">READY</strong></div>
+        <div class="drive-pad">
+          <button class="drive game-control up" disabled data-linear="0.18" data-angular="0">▲</button>
+          <button class="drive game-control left" disabled data-linear="0" data-angular="0.8">◀</button>
+          <button class="drive game-control stop" disabled data-linear="0" data-angular="0">■</button>
+          <button class="drive game-control right" disabled data-linear="0" data-angular="-0.8">▶</button>
+          <button class="drive game-control down" disabled data-linear="-0.18" data-angular="0">▼</button>
+        </div>
+        <button class="arcade-button attack-button game-control" disabled onclick="attack()">⚡ ATTACK</button>
+        <button class="arcade-button secondary" onclick="resetMission()">↻ RESTART MISSION</button>
+      </aside>
+    </section>
+    <div id="toast" class="toast"></div>
+  </main>
+
+  <div id="manual-completion-overlay" class="mission-complete-overlay hidden">
+    <div class="mission-complete-card">
+      <span>MISSION COMPLETE</span>
+      <h2>CLEAR TIME</h2>
+      <strong id="manual-completion-time">00:00</strong>
+      <p id="manual-restart-state">RESTARTING MISSION...</p>
+      <button id="next-mission-button" class="arcade-button cyan" disabled onclick="handleCompletionButton()">NEXT MISSION</button>
+    </div>
+  </div>
+
+  <script src="/assets/common.js"></script>
+  <script>
+    let driveTimer = null;
+    let progressTimer = null;
+    let clockTimer = null;
+    let cameraReady = false;
+    let runStartedAt = null;
+    let finalElapsedSeconds = 0;
+    let completionHandled = false;
+    let missionRestarted = false;
+    const pressedKey = document.getElementById('pressed-key');
+    const robotCamera = document.getElementById('robot-camera');
+    const keyMap = {
+      w: [0.18, 0, 'W'], ArrowUp: [0.18, 0, 'W'],
+      s: [-0.18, 0, 'S'], ArrowDown: [-0.18, 0, 'S'],
+      a: [0, 0.8, 'A'], ArrowLeft: [0, 0.8, 'A'],
+      d: [0, -0.8, 'D'], ArrowRight: [0, -0.8, 'D'],
+      ' ': [0, 0, 'STOP'],
+    };
+
+    function formatTime(seconds) {
+      const value = Math.max(0, Number(seconds) || 0);
+      return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
+    }
+
+    function elapsedSeconds() {
+      if (!runStartedAt) return 0;
+      return (performance.now() - runStartedAt) / 1000;
+    }
+
+    function updateClock() {
+      try {
+        const value = completionHandled ? finalElapsedSeconds : elapsedSeconds();
+        document.getElementById('hud-time').textContent = formatTime(value);
+      } catch (error) {
+        console.warn('Clock update failed', error);
+      }
+    }
+
+    function setGameControls(enabled) {
+      document.querySelectorAll('.game-control').forEach(button => { button.disabled = !enabled; });
+    }
+
+    function cameraLoaded() {
+      try {
+        cameraReady = true;
+        document.getElementById('camera-overlay').classList.add('hidden');
+        setGameControls(!completionHandled);
+        if (!runStartedAt && !completionHandled) runStartedAt = performance.now();
+      } catch (error) {
+        console.warn('Camera ready handling failed', error);
+      }
+    }
+
+    function cameraWaiting() {
+      try {
+        cameraReady = false;
+        setGameControls(false);
+        document.getElementById('camera-overlay').classList.remove('hidden');
+        document.getElementById('camera-loading-text').textContent = '카메라 연결을 기다리고 있습니다...';
+      } catch (error) {
+        console.warn('Camera wait handling failed', error);
+      }
+    }
+
+    robotCamera.addEventListener('load', cameraLoaded);
+    robotCamera.addEventListener('error', cameraWaiting);
+    setInterval(() => {
+      try {
+        if (!cameraReady && robotCamera.complete && robotCamera.naturalWidth > 0) cameraLoaded();
+      } catch (error) { console.warn(error); }
+    }, 500);
+
+    async function drive(linear, angular) {
+      try {
+        await api('/api/manual/cmd_vel', {
+          method: 'POST',
+          body: JSON.stringify({ linear, angular }),
+        });
+      } catch (error) {
+        showToast('ROBOT CONNECTION LOST', true);
+      }
+    }
+
+    function setInput(label) {
+      pressedKey.textContent = label;
+      document.querySelectorAll('kbd').forEach(key => key.classList.toggle('active', key.dataset.key.toUpperCase() === label));
+    }
+
+    function startDrive(linear, angular, label = 'MOVE') {
+      try {
+        if (!cameraReady || completionHandled) return;
+        stopDrive(false);
+        setInput(label);
+        drive(linear, angular);
+        driveTimer = setInterval(() => drive(linear, angular), 100);
+      } catch (error) {
+        showToast('CONTROL ERROR', true);
+      }
+    }
+
+    function stopDrive(sendStop = true) {
+      try {
+        if (driveTimer) clearInterval(driveTimer);
+        driveTimer = null;
+        setInput('READY');
+        if (sendStop) drive(0, 0);
+      } catch (error) {
+        console.warn(error);
+      }
+    }
+
+    document.querySelectorAll('.drive').forEach(button => {
+      const linear = Number(button.dataset.linear);
+      const angular = Number(button.dataset.angular);
+      const label = button.textContent.trim();
+      button.addEventListener('pointerdown', event => { event.preventDefault(); startDrive(linear, angular, label); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(name => button.addEventListener(name, () => stopDrive()));
+    });
+
+    function showHit() {
+      try {
+        const popup = document.getElementById('hit-popup');
+        const stage = document.getElementById('camera-stage');
+        popup.classList.remove('show');
+        stage.classList.remove('hit-flash');
+        void popup.offsetWidth;
+        popup.classList.add('show');
+        stage.classList.add('hit-flash');
+        setTimeout(() => { popup.classList.remove('show'); stage.classList.remove('hit-flash'); }, 650);
+      } catch (error) {
+        console.warn(error);
+      }
+    }
+
+    async function attack() {
+      try {
+        if (!cameraReady || completionHandled) return;
+        const result = await api('/api/manual/attack', { method: 'POST' });
+        showHit();
+        showToast(result.ok ? 'DIRECT HIT!' : 'MISS!', !result.ok);
+      } catch (error) {
+        showToast('ATTACK FAILED', true);
+      }
+    }
+
+    async function resetMission() {
+      try {
+        const result = await api('/api/manual/reset', { method: 'POST' });
+        showToast(result.ok ? 'MISSION RESTARTED' : 'RESTART FAILED', !result.ok);
+        if (result.ok) beginNewRun();
+      } catch (error) {
+        showToast('RESTART FAILED', true);
+      }
+    }
+
+    function beginNewRun() {
+      try {
+        completionHandled = false;
+        missionRestarted = false;
+        finalElapsedSeconds = 0;
+        runStartedAt = cameraReady ? performance.now() : null;
+        document.getElementById('manual-completion-overlay').classList.add('hidden');
+        document.getElementById('next-mission-button').disabled = true;
+        document.getElementById('next-mission-button').textContent = 'NEXT MISSION';
+        document.getElementById('manual-restart-state').classList.remove('error');
+        setGameControls(cameraReady);
+        updateClock();
+      } catch (error) {
+        console.warn('New run setup failed', error);
+      }
+    }
+
+    async function handleCompletionButton() {
+      if (missionRestarted) {
+        beginNewRun();
+        showToast('NEXT MISSION START!');
+        return;
+      }
+      await restartAfterCompletion();
+    }
+
+    async function restartAfterCompletion() {
+      const restartState = document.getElementById('manual-restart-state');
+      const button = document.getElementById('next-mission-button');
+      button.disabled = true;
+      button.textContent = 'RESTARTING...';
+      restartState.classList.remove('error');
+      restartState.textContent = 'RESTARTING MISSION...';
+      try {
+        const result = await api('/api/manual/reset', { method: 'POST' });
+        missionRestarted = Boolean(result.ok);
+        restartState.textContent = result.ok ? 'MISSION READY' : 'RESTART FAILED';
+        restartState.classList.toggle('error', !result.ok);
+        button.textContent = result.ok ? 'NEXT MISSION' : 'RETRY RESTART';
+        button.disabled = false;
+      } catch (error) {
+        missionRestarted = false;
+        restartState.textContent = 'RESTART FAILED';
+        restartState.classList.add('error');
+        button.textContent = 'RETRY RESTART';
+        button.disabled = false;
+      }
+    }
+
+    async function completeMission() {
+      if (completionHandled) return;
+      completionHandled = true;
+      finalElapsedSeconds = elapsedSeconds();
+      stopDrive();
+      setGameControls(false);
+      document.getElementById('manual-completion-time').textContent = formatTime(finalElapsedSeconds);
+      document.getElementById('manual-completion-overlay').classList.remove('hidden');
+      await restartAfterCompletion();
+    }
+
+    async function refreshHud() {
+      try {
+        const data = await api('/api/manual/progress');
+        const kills = Number(data.kill_count ?? 0);
+        const target = Number(data.target_kill_count ?? 3);
+        const labels = {
+          HUNTING: ['HUNTING', 'FIND & ATTACK'],
+          TARGET_REACHED: ['TARGET CLEAR', 'PORTAL OPENING'],
+          ESCAPE_PENDING: ['ESCAPE', 'REACH THE PORTAL'],
+          ESCAPED: ['MISSION CLEAR', 'ESCAPED'],
+        };
+        const display = labels[data.status] || ['HUNTING', 'FIND & ATTACK'];
+        document.getElementById('hud-score').textContent = String(kills * 100).padStart(6, '0');
+        document.getElementById('hud-kill').textContent = `${kills} / ${target}`;
+        document.getElementById('hud-status').textContent = display[0];
+        document.getElementById('hud-mission').textContent = display[1];
+        if (data.status === 'ESCAPED') completeMission();
+      } catch (error) {
+        console.warn('HUD refresh failed', error);
+      }
+    }
+
+    document.addEventListener('keydown', event => {
+      try {
+        if (event.repeat || !keyMap[event.key]) return;
+        event.preventDefault();
+        startDrive(...keyMap[event.key]);
+      } catch (error) { console.warn(error); }
+    });
+    document.addEventListener('keyup', event => {
+      if (!keyMap[event.key]) return;
+      event.preventDefault();
+      stopDrive();
+    });
+    window.addEventListener('blur', () => stopDrive());
+    window.addEventListener('beforeunload', () => {
+      const body = new Blob([JSON.stringify({ linear: 0, angular: 0 })], { type: 'application/json' });
+      navigator.sendBeacon('/api/manual/cmd_vel', body);
+    });
+
+    refreshHud();
+    progressTimer = setInterval(refreshHud, 500);
+    clockTimer = setInterval(updateClock, 200);
+  </script>
+</body>
+</html>

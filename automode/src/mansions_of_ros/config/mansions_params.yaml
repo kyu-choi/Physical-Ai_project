@@ -1,0 +1,34 @@
+mansions_game:
+  map_frame: "map"
+  robot_frame: "base_footprint"
+  power_mode_duration: 0          # POWER_MODE 지속 시간 (0 = 게임 종료까지 무제한)
+  capture_radius: 0.4             # 몬스터 capture 판정 거리 (m)
+  star_collect_radius: 0.35       # 별 획득 판정 거리 (m)
+  exit_reach_radius: 0.6          # 출구 도달 판정 거리 (m)
+  update_rate: 10.0               # supervisor 판정 주기 (Hz)
+
+monster_manager:
+  map_yaml: ""                    # launch 인자 map_yaml로 전달 (기본값: <pkg>/map/maze_map.yaml)
+  total_monsters: 2
+  # robot_spawn_x/y: 미지정 시 monster_manager가 BFS로 자동 계산
+  # 맵 범위 밖 좌표 지정 시 노드 기동 실패
+  wall_clearance: 0.35            # 몬스터·스폰 주변 벽 여유 거리 (m)
+  robot_spawn_clearance: 1.5      # 로봇 스폰으로부터 최소 거리 (m)
+  monster_clearance: 0.80         # 몬스터 간 최소 거리 (m)
+  star_min_dist_from_spawn: 1.0   # 별이 스폰으로부터 최소 거리 (m)
+  star_max_dist_from_spawn: 1.5   # 별이 스폰으로부터 최대 거리 (m, T14에서 3.0→1.5 하향)
+  star_wall_clearance: 0.35       # 별 주변 벽 여유 거리 (m)
+  monster_max_dist_from_star: 3.0 # 몬스터가 별로부터 최대 거리 (m, T14 신규)
+  seed: 42                        # 스폰 시드 (0 = 비고정, 양수 = 고정 배치 재현)
+
+exit:
+  x: 3.3
+  y: 3.0
+
+game_manager:
+  score_per_kill: 100             # 몬스터 포획 점수
+  amcl_convergence_check: false   # AMCL 수렴 확인 후 시작 (Gazebo+Nav2 전체 실행 시 true)
+  amcl_xy_variance_threshold: 0.05   # x/y 공분산 수렴 임계값 (m²)
+  amcl_yaw_variance_threshold: 0.1   # yaw 공분산 수렴 임계값 (rad²)
+  # robot_spawn_x/y: launch 인자로 전달. reset 시 로봇 텔레포트 + AMCL 리셋에 사용 (T19)
+  # auto_initialpose: false (T17 - full_system.launch.py의 TimerAction으로 처리)

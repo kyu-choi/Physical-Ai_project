@@ -1,0 +1,32 @@
+# ROS 2 / colcon outputs
+**/build/
+**/install/
+**/log/
+**/.colcon/
+
+# Python caches
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
+**/.pytest_cache/
+
+# Local agent/editor configuration
+.agents/
+.codex/
+.git.empty-backup/
+**/.claude/
+**/.vscode/
+**/.idea/
+*.code-workspace
+*.swp
+*.swo
+*~
+
+# Runtime artifacts
+**/*.bag
+**/*.db3
+**/*.log
+
+# OS files
+**/.DS_Store
+**/Thumbs.db

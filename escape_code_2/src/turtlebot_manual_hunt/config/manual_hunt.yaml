@@ -1,0 +1,106 @@
+# Manual hunt defaults.
+manual_hunt_state:
+  ros__parameters:
+    target_kill_count: 3
+    public_attack_service_name: /manual_hunt/attack
+    clear_service_name: /clear_nearest_virtual_obstacle
+    spawn_escape_service_name: /spawn_escape_virtual_obstacle
+    reset_escape_service_name: /reset_escape_virtual_obstacle
+    reset_monsters_service_name: /reset_virtual_obstacles
+    check_escape_service_name: /check_escape_reached
+    reset_mission_service_name: /manual_hunt/reset_mission
+    status_topic: /manual_hunt/status
+    progress_topic: /manual_hunt/progress
+    kill_count_topic: /manual_hunt/kill_count
+    remaining_topic: /manual_hunt/remaining
+    escape_enabled: true
+    escape_state: ESCAPE_PENDING
+    escaped_state: ESCAPED
+    target_reached_state: TARGET_REACHED
+    hunting_state: HUNTING
+    allow_attacks_after_target: false
+    service_wait_timeout_sec: 0.2
+    attack_call_timeout_sec: 2.0
+    escape_call_timeout_sec: 1.0
+    reset_call_timeout_sec: 3.0
+    escape_poll_rate_hz: 2.0
+    publish_rate_hz: 2.0
+    cmd_vel_topic: /cmd_vel
+    stop_robot_on_escaped: true
+    stop_cmd_vel_publish_count: 8
+    stop_cmd_vel_publish_period_sec: 0.1
+
+manual_hunt_image_hud:
+  ros__parameters:
+    image_topic: /image_monster_base
+    output_topic: /image_monster
+    progress_topic: /manual_hunt/progress
+    target_kill_count: 3
+    font_scale: 0.48
+    font_thickness: 1
+    margin_px: 10
+    line_gap_px: 6
+    box_alpha: 0.52
+    anchor: top_left
+    show_status: true
+    clear_screen_enabled: true
+    clear_screen_status: ESCAPED
+    clear_screen_title: MISSION CLEAR
+    clear_screen_subtitle: ESCAPED
+    clear_screen_message: Press r to restart mission or q to close game.
+    clear_screen_show_stats: true
+    clear_screen_font_scale: 1.0
+    clear_screen_font_thickness: 2
+    clear_screen_bg_b: 0
+    clear_screen_bg_g: 0
+    clear_screen_bg_r: 0
+
+manual_hunt_keyboard:
+  ros__parameters:
+    cmd_vel_topic: /cmd_vel
+    attack_service_name: /manual_hunt/attack
+    reset_mission_service_name: /manual_hunt/reset_mission
+    shutdown_game_service_name: /manual_hunt/shutdown_game
+    shutdown_game_on_q: true
+    shutdown_call_timeout_sec: 1.0
+    linear_speed: 0.18
+    angular_speed: 0.8
+    linear_step: 0.02
+    angular_step: 0.1
+    stop_before_attack: true
+    service_wait_timeout_sec: 0.2
+    status_topic: /manual_hunt/status
+    disable_after_escaped: true
+    escaped_state: ESCAPED
+
+
+auto_initial_pose:
+  ros__parameters:
+    enabled: true
+    initial_pose_topic: /initialpose
+    frame_id: map
+    robot_frame: base_scan
+    x: 0.0
+    y: 0.0
+    yaw: 0.0
+    publish_delay_sec: 1.0
+    publish_period_sec: 0.5
+    repeat_count: 20
+    wait_for_subscriber: true
+    min_subscriber_count: 1
+    subscriber_wait_timeout_sec: 30.0
+    stop_when_tf_available: false
+    republish_on_parameter_update: true
+    parameter_update_delay_sec: 0.5
+    republish_service_name: /manual_hunt/republish_initial_pose
+    covariance_x: 0.25
+    covariance_y: 0.25
+    covariance_yaw: 0.06853891945200942
+
+manual_hunt_shutdown_game:
+  ros__parameters:
+    service_name: /manual_hunt/shutdown_game
+    enabled: true
+    shutdown_delay_sec: 0.25
+    target_parent_pid: 0
+    signal_name: SIGINT

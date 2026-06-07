@@ -1,0 +1,98 @@
+# Real TurtleBot overlay/virtual monster configuration.
+# This file is for the physical TurtleBot topic layout, not Gazebo /lee namespace.
+# Keep the physical LiDAR topic /scan untouched. This node publishes /virtual_scan separately.
+obstacle_frame: map
+scan_frame: base_scan
+scan_topic: /virtual_scan
+marker_topic: /virtual_obstacle_markers
+state_topic: /virtual_monster_states
+update_rate: 10.0
+sample_count: 360
+angle_min: -3.141592653589793
+angle_max: 3.12413936106985
+range_min: 0.12
+range_max: 3.5
+default_height: 0.6
+
+marker_style:
+  body_type: sphere
+  body_radius_scale: 0.55
+  body_alpha: 0.95
+  show_collision_radius: true
+  collision_radius_alpha: 0.18
+  show_target_line: false
+
+map_filter:
+  enabled: true
+  # Fallback only. Real runs should pass map_yaml:=/absolute/path/to/map.yaml from launch.
+  map_yaml: ''
+  unknown_is_blocked: true
+  scan_occlusion_enabled: true
+  occlusion_check_step: 0.04
+
+random_spawn:
+  enabled: true
+  target_count: 3
+  respawn_delay: 0.0
+
+  radius_min: 0.25
+  radius_max: 0.35
+  speed_min: 0.08
+  speed_max: 0.18
+
+  wall_clearance: 0.30
+  robot_spawn_clearance: 1.20
+  monster_clearance: 0.70
+
+  target_min_distance: 0.80
+  target_max_distance: 2.00
+  path_check_step: 0.05
+  max_spawn_attempts: 400
+  max_target_attempts: 150
+
+  # For real robot testing, wait until AMCL/TF provides map -> base_scan.
+  require_robot_tf_for_spawn: true
+
+
+escape_goal:
+  enabled: true
+  spawn_service_name: /spawn_escape_virtual_obstacle
+  reset_service_name: /reset_escape_virtual_obstacle
+  check_service_name: /check_escape_reached
+
+  # Same map-valid-position rule as random monsters, but the goal is static and non-clearable.
+  # Keep the virtual size close to the random monsters so camera overlay
+  # uses the same visual scale; only the sprite image differs.
+  radius: 0.30
+  height: 0.60
+  wall_clearance: 0.30
+  robot_spawn_clearance: 1.20
+  object_clearance: 0.80
+  reach_margin: 0.12
+  max_spawn_attempts: 400
+  clear_existing_on_spawn: true
+
+clear_rule:
+  enabled: true
+  service_name: /clear_nearest_virtual_obstacle
+  # range  : old behavior. Remove the nearest front monster inside attack_range.
+  # contact: remove only when robot hitbox is almost touching the monster hitbox.
+  attack_mode: range
+  robot_radius: 0.18
+  attack_margin: 0.12
+  attack_range: 1.50
+  attack_fov_deg: 100.0
+  attack_cooldown: 0.3
+
+# random_spawn.enabled=true means this fixed list is ignored.
+# Keep the list as a fallback for deterministic debugging.
+obstacles:
+  - name: real_debug_crossing_1
+    shape: circle
+    radius: 0.30
+    speed: 0.12
+    loop: ping_pong
+    clearable: true
+    path:
+      - [0.0, 0.0]
+      - [1.0, 0.0]

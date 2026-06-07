@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TurtleBot Monster Hunt</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="arcade-body menu-page">
+  <div class="stars" aria-hidden="true"></div>
+  <main class="game-shell menu-shell">
+    <header class="menu-header">
+      <div id="mode-status" class="arcade-status"><span class="status-light"></span> SYSTEM READY</div>
+      <p class="insert-coin">INSERT COIN · SELECT GAME MODE</p>
+      <h1 class="game-logo">
+        <span>TURTLEBOT</span>
+        <strong>MONSTER HUNT</strong>
+      </h1>
+      <p class="logo-subtitle">REAL ROBOT ARCADE ADVENTURE</p>
+    </header>
+
+    <section class="mode-select" aria-label="게임 모드 선택">
+      <article class="game-card manual-card">
+        <div class="card-scanline"></div>
+        <div class="game-card-icon">🎯</div>
+        <span class="game-number">GAME 01</span>
+        <h2>MANUAL HUNT</h2>
+        <p>실제 TurtleBot을 직접 조종해 카메라 속 몬스터를 조준하고 공격하세요.</p>
+        <div class="arcade-tags"><span>LIVE CAM</span><span>DIRECT DRIVE</span><span>ATTACK</span></div>
+        <button class="arcade-button cyan" onclick="startMode('manual', this)">
+          <span>▶</span> 수동모드 시작
+        </button>
+      </article>
+
+      <article class="game-card auto-card">
+        <div class="card-scanline"></div>
+        <div class="game-card-icon">🤖</div>
+        <span class="game-number">GAME 02</span>
+        <h2>AUTO MISSION</h2>
+        <p>Nav2 자율주행 로봇이 별과 몬스터를 찾아 미로를 탈출하는 미션을 관전하세요.</p>
+        <div class="arcade-tags"><span>MINI MAP</span><span>NAV2 AI</span><span>MISSION</span></div>
+        <button class="arcade-button magenta" onclick="startMode('auto', this)">
+          <span>▶</span> 자동모드 시작
+        </button>
+      </article>
+    </section>
+
+    <footer class="menu-footer">© TURTLEBOT MONSTER HUNT · ROS2 ARCADE SYSTEM</footer>
+    <div id="toast" class="toast"></div>
+  </main>
+
+  <script src="/assets/common.js"></script>
+  <script>
+    const status = document.getElementById('mode-status');
+
+    async function refresh() {
+      try {
+        const data = await api('/api/mode/status');
+        const labels = { manual: 'MANUAL HUNT RUNNING', auto: 'AUTO MISSION RUNNING' };
+        status.innerHTML = `<span class="status-light"></span> ${data.running ? labels[data.mode] : 'SYSTEM READY'}`;
+      } catch (error) {
+        status.innerHTML = '<span class="status-light warning"></span> SYSTEM OFFLINE';
+      }
+    }
+
+    async function startMode(mode, button) {
+      try {
+        button.disabled = true;
+        button.classList.add('loading');
+        showToast('GAME LOADING...');
+        await api(`/api/mode/start/${mode}`, { method: 'POST' });
+        window.location.href = mode === 'manual' ? '/manual' : '/auto';
+      } catch (error) {
+        showToast('게임을 시작하지 못했습니다.', true);
+        button.disabled = false;
+        button.classList.remove('loading');
+        refresh();
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

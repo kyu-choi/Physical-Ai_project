@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto Mission · TurtleBot Monster Hunt</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="arcade-body play-page">
+  <main class="game-shell">
+    <header class="play-header">
+      <div>
+        <span class="level-label">STAGE 02 · MAZE ESCAPE</span>
+        <h1>AUTO MONSTER MISSION</h1>
+      </div>
+      <button class="arcade-button danger compact" onclick="endGame(this)">END GAME</button>
+    </header>
+
+    <section class="hud-bar auto-hud">
+      <div class="hud-cell"><span>SCORE</span><strong id="score">000000</strong></div>
+      <div class="hud-cell"><span>KILL</span><strong id="kills">0</strong></div>
+      <div class="hud-cell"><span>TIME</span><strong id="elapsed">00:00</strong></div>
+      <div class="hud-cell mission-cell"><span>SYSTEM</span><strong id="system-state">INITIALIZING</strong></div>
+    </section>
+
+    <section class="auto-game-layout">
+      <article class="arcade-panel map-panel">
+        <div class="panel-heading"><span>MISSION MINI MAP</span><strong>LIVE</strong></div>
+        <div class="map-stage arcade-map-stage">
+          <canvas id="map-canvas" class="map-frame"></canvas>
+          <div class="map-vignette"></div>
+          <div id="setup-overlay" class="setup-overlay">
+            <div class="pixel-loader"><i></i><i></i><i></i><i></i></div>
+            <strong>ROBOT POSITION SETTING</strong>
+            <span>로봇 위치를 세팅하고 있습니다...</span>
+          </div>
+        </div>
+        <div class="arcade-legend">
+          <span>🤖 PLAYER</span><span>👾 MONSTER</span><span>⭐ STAR</span><span>🚪 EXIT</span>
+        </div>
+      </article>
+
+      <aside class="arcade-panel mission-panel">
+        <div class="panel-heading"><span>MISSION CONTROL</span><strong>CPU</strong></div>
+        <div class="mission-card">
+          <span>OBJECTIVE</span>
+          <strong>COLLECT STAR<br>HUNT MONSTERS<br>FIND EXIT</strong>
+        </div>
+        <div class="auto-actions">
+          <button id="start-button" class="arcade-button start-button" disabled onclick="trigger('/api/auto/start', 'MISSION START!')">▶ START MISSION</button>
+          <button class="arcade-button secondary" onclick="trigger('/api/auto/reset', 'MISSION RESTARTED')">↻ RESTART</button>
+        </div>
+        <div class="system-tip">로봇과 목표물의 현재 위치를 표시합니다. 출구가 활성화되면 맵에서 빛나기 시작합니다.</div>
+      </aside>
+    </section>
+    <div id="toast" class="toast"></div>
+  </main>
+
+  <div id="completion-overlay" class="mission-complete-overlay hidden">
+    <div class="mission-complete-card">
+      <span>MISSION COMPLETE</span>
+      <h2>CLEAR TIME</h2>
+      <strong id="completion-time">00:00</strong>
+      <p id="restart-state">RESTARTING ROBOT...</p>
+      <button class="arcade-button cyan" onclick="closeCompletion()">CONTINUE</button>
+    </div>
+  </div>
+
+  <script src="/assets/common.js"></script>
+  <script>
+    const canvas = document.getElementById('map-canvas');
+    const context = canvas.getContext('2d');
+    let mapInfo = null;
+    let mapBitmap = null;
+    let autoReady = false;
+    let handledCompletionId = 0;
+
+    function formatTime(seconds) {
+      const value = Math.max(0, Number(seconds) || 0);
+      return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
+    }
+
+    async function refreshReadiness() {
+      try {
+        const mode = await api('/api/mode/status');
+        autoReady = Boolean(mode.running && mode.mode === 'auto' && mode.auto_ready);
+        document.getElementById('start-button').disabled = !autoReady;
+        document.getElementById('setup-overlay').classList.toggle('hidden', autoReady);
+        document.getElementById('system-state').textContent = autoReady ? 'READY' : 'INITIALIZING';
+      } catch (error) {
+        autoReady = false;
+        document.getElementById('start-button').disabled = true;
+        document.getElementById('setup-overlay').classList.remove('hidden');
+        document.getElementById('system-state').textContent = 'OFFLINE';
+      }
+    }
+
+    async function endGame(button) {
+      try {
+        button.disabled = true;
+        button.textContent = 'SHUTTING DOWN';
+        await api('/api/system/shutdown', { method: 'POST' });
+      } catch (error) {
+        console.warn(error);
+      }
+      document.body.innerHTML = '<main class="game-over-screen"><span>GAME OVER</span><h1>THANKS FOR PLAYING</h1><p>ROS SYSTEM CLEANUP...</p></main>';
+      setTimeout(() => {
+        window.open('', '_self');
+        window.close();
+        setTimeout(() => { window.location.href = 'about:blank'; }, 500);
+      }, 800);
+    }
+
+    async function trigger(path, successText) {
+      try {
+        const result = await api(path, { method: 'POST' });
+        showToast(result.ok ? successText : 'COMMAND FAILED', !result.ok);
+      } catch (error) {
+        showToast('COMMAND FAILED', true);
+      }
+    }
+
+    function closeCompletion() {
+      document.getElementById('completion-overlay').classList.add('hidden');
+    }
+
+    function refreshCompletion(data) {
+      const completionId = Number(data.completion_id) || 0;
+      if (!completionId) return;
+
+      const overlay = document.getElementById('completion-overlay');
+      if (completionId > handledCompletionId) {
+        handledCompletionId = completionId;
+        document.getElementById('completion-time').textContent = formatTime(data.completion_elapsed_time);
+        overlay.classList.remove('hidden');
+      }
+      if (completionId !== handledCompletionId) return;
+
+      const restartState = document.getElementById('restart-state');
+      restartState.classList.toggle('error', data.restart_status === 'failed');
+      if (data.restart_status === 'succeeded') {
+        restartState.textContent = 'ROBOT RETURNED TO START';
+      } else if (data.restart_status === 'failed') {
+        restartState.textContent = `RESTART FAILED: ${data.restart_message || 'UNKNOWN ERROR'}`;
+      } else {
+        restartState.textContent = 'RESTARTING ROBOT...';
+      }
+    }
+
+    async function refresh() {
+      try {
+        const data = await api('/api/auto/state');
+        document.getElementById('score').textContent = String(data.score ?? 0).padStart(6, '0');
+        document.getElementById('kills').textContent = data.kills ?? 0;
+        document.getElementById('elapsed').textContent = formatTime(data.elapsed_time);
+        refreshCompletion(data);
+      } catch (error) {
+        console.warn('Auto HUD refresh failed', error);
+      }
+    }
+
+    async function loadMap() {
+      try {
+        const map = await api('/api/auto/map');
+        if (!map.available) return;
+        mapInfo = map;
+        const source = document.createElement('canvas');
+        source.width = map.width;
+        source.height = map.height;
+        const sourceContext = source.getContext('2d');
+        const image = sourceContext.createImageData(map.width, map.height);
+        for (let y = 0; y < map.height; y += 1) {
+          for (let x = 0; x < map.width; x += 1) {
+            const value = map.data[y * map.width + x];
+            const wall = value > 50;
+            const unknown = value < 0;
+            const color = wall ? [8, 18, 38] : unknown ? [18, 14, 38] : [25, 39, 58];
+            const canvasY = map.height - 1 - y;
+            const offset = (canvasY * map.width + x) * 4;
+            image.data[offset] = color[0];
+            image.data[offset + 1] = color[1];
+            image.data[offset + 2] = color[2];
+            image.data[offset + 3] = 255;
+          }
+        }
+        sourceContext.putImageData(image, 0, 0);
+        mapBitmap = source;
+      } catch (error) {
+        console.warn('Map loading failed', error);
+      }
+    }
+
+    function worldToMap(x, y) {
+      const dx = x - mapInfo.origin.x;
+      const dy = y - mapInfo.origin.y;
+      const c = Math.cos(-mapInfo.origin.yaw);
+      const s = Math.sin(-mapInfo.origin.yaw);
+      return { x: (c * dx - s * dy) / mapInfo.resolution, y: mapInfo.height - ((s * dx + c * dy) / mapInfo.resolution) };
+    }
+
+    function drawStar(item, time) {
+      const point = worldToMap(item.x, item.y);
+      const pulse = 5 + Math.sin(time / 180) * 2;
+      context.save();
+      context.translate(point.x, point.y);
+      context.rotate(time / 700);
+      context.fillStyle = '#ffe95c';
+      context.shadowColor = '#fff06a';
+      context.shadowBlur = 12;
+      context.beginPath();
+      for (let i = 0; i < 10; i += 1) {
+        const radius = i % 2 ? pulse * .42 : pulse;
+        const angle = -Math.PI / 2 + i * Math.PI / 5;
+        context.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      }
+      context.closePath();
+      context.fill();
+      context.restore();
+    }
+
+    function drawMonster(item, time) {
+      const point = worldToMap(item.x, item.y);
+      const bob = Math.sin(time / 210 + item.id) * 1.5;
+      context.save();
+      context.translate(point.x, point.y + bob);
+      context.font = '13px sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.shadowColor = item.state === 'vulnerable' ? '#8d7cff' : '#ff3d91';
+      context.shadowBlur = 9;
+      context.fillText('👾', 0, 0);
+      context.restore();
+    }
+
+    function drawExit(item, time) {
+      const point = worldToMap(item.x, item.y);
+      const pulse = item.active ? 9 + Math.sin(time / 180) * 3 : 7;
+      context.save();
+      context.strokeStyle = item.active ? '#4dff88' : '#657589';
+      context.fillStyle = item.active ? 'rgba(77,255,136,.3)' : 'rgba(101,117,137,.25)';
+      context.shadowColor = '#4dff88';
+      context.shadowBlur = item.active ? 18 : 0;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(point.x, point.y, pulse, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+      context.font = '11px sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText('🚪', point.x, point.y);
+      context.restore();
+    }
+
+    function drawRobot(robot) {
+      if (!robot) return;
+      const point = worldToMap(robot.x, robot.y);
+      context.save();
+      context.translate(point.x, point.y);
+      context.rotate(-(robot.yaw - mapInfo.origin.yaw));
+      context.shadowColor = '#35eaff';
+      context.shadowBlur = 12;
+      context.fillStyle = '#35eaff';
+      context.strokeStyle = '#ffffff';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(9, 0);
+      context.lineTo(-6, -6);
+      context.lineTo(-3, 0);
+      context.lineTo(-6, 6);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.restore();
+    }
+
+    async function drawScene() {
+      if (!mapInfo || !mapBitmap) return;
+      try {
+        const scene = await api('/api/auto/scene');
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        const scale = Math.min(width / mapInfo.width, height / mapInfo.height);
+        canvas.width = Math.round(width * devicePixelRatio);
+        canvas.height = Math.round(height * devicePixelRatio);
+        context.setTransform(devicePixelRatio * scale, 0, 0, devicePixelRatio * scale,
+          devicePixelRatio * (width - mapInfo.width * scale) / 2,
+          devicePixelRatio * (height - mapInfo.height * scale) / 2);
+        context.imageSmoothingEnabled = false;
+        context.drawImage(mapBitmap, 0, 0);
+        const time = performance.now();
+        scene.stars.filter(item => !item.collected).forEach(item => drawStar(item, time));
+        scene.monsters.filter(item => item.state !== 'dead').forEach(item => drawMonster(item, time));
+        if (scene.exit) drawExit(scene.exit, time);
+        drawRobot(scene.robot);
+      } catch (error) {
+        console.warn('Scene drawing failed', error);
+      }
+    }
+
+    refresh();
+    refreshReadiness();
+    loadMap();
+    setInterval(refresh, 500);
+    setInterval(refreshReadiness, 500);
+    setInterval(() => { if (!mapInfo) loadMap(); drawScene(); }, 120);
+  </script>
+</body>
+</html>
