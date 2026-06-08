@@ -118,7 +118,7 @@ button { font: inherit; }
 .camera-grid { z-index: 1; background-image: linear-gradient(rgba(37,244,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(37,244,255,.08) 1px, transparent 1px); background-size: 40px 40px; }
 .map-vignette { box-shadow: inset 0 0 35px #000; }
 .manual-mini-map {
-  position: absolute; left: 14px; top: 14px; z-index: 6; width: min(220px, 38%); min-width: 156px;
+  position: absolute; right: 14px; bottom: 14px; z-index: 6; width: min(220px, 38%); min-width: 156px;
   padding: 8px; border: 2px solid var(--cyan); background: rgba(4, 7, 22, .88);
   box-shadow: 4px 4px 0 #000, 0 0 18px rgba(37,244,255,.45), inset 0 0 18px rgba(37,244,255,.1);
   pointer-events: none;
@@ -143,6 +143,46 @@ button { font: inherit; }
 .hit-popup { position: absolute; z-index: 8; left: 50%; top: 42%; opacity: 0; color: var(--yellow); font: clamp(42px, 10vw, 90px) "Black Ops One", sans-serif; text-shadow: 4px 4px 0 var(--red), 0 0 22px var(--yellow); transform: translate(-50%,-50%) scale(.2) rotate(-12deg); pointer-events: none; }
 .hit-popup.show { animation: hitPop .65s ease-out; }
 .camera-stage.hit-flash::after { position: absolute; inset: 0; content: ""; background: rgba(255,255,255,.7); animation: flash .3s ease-out; }
+.monster-explosion {
+  position: absolute; z-index: 9; left: 50%; top: 48%; width: 24px; height: 24px; opacity: 0;
+  transform: translate(-50%,-50%) scale(.2); pointer-events: none;
+}
+.monster-explosion::before, .monster-explosion::after {
+  position: absolute; inset: -28px; content: ""; border: 4px solid var(--yellow); border-radius: 50%;
+  filter: drop-shadow(0 0 10px var(--yellow)); transform: scale(.15);
+}
+.monster-explosion::after { inset: -44px; border-color: var(--red); filter: drop-shadow(0 0 14px var(--red)); }
+.monster-explosion strong {
+  position: absolute; left: 50%; top: -54px; color: var(--yellow);
+  font: clamp(28px, 7vw, 62px) "Black Ops One", sans-serif;
+  text-shadow: 3px 3px 0 var(--red), 0 0 20px var(--yellow);
+  transform: translateX(-50%) rotate(-9deg);
+}
+.monster-explosion span {
+  position: absolute; left: 9px; top: 9px; width: 10px; height: 10px; background: var(--yellow);
+  box-shadow: 0 0 12px var(--yellow); transform: rotate(calc(var(--i) * 30deg)) translateY(0);
+}
+.monster-explosion span:nth-child(2) { --i: 0; background: var(--yellow); }
+.monster-explosion span:nth-child(3) { --i: 1; background: var(--red); }
+.monster-explosion span:nth-child(4) { --i: 2; background: var(--magenta); }
+.monster-explosion span:nth-child(5) { --i: 3; background: var(--yellow); }
+.monster-explosion span:nth-child(6) { --i: 4; background: var(--cyan); }
+.monster-explosion span:nth-child(7) { --i: 5; background: var(--red); }
+.monster-explosion span:nth-child(8) { --i: 6; background: var(--yellow); }
+.monster-explosion span:nth-child(9) { --i: 7; background: var(--magenta); }
+.monster-explosion span:nth-child(10) { --i: 8; background: var(--cyan); }
+.monster-explosion span:nth-child(11) { --i: 9; background: var(--yellow); }
+.monster-explosion span:nth-child(12) { --i: 10; background: var(--red); }
+.monster-explosion span:nth-child(13) { --i: 11; background: var(--magenta); }
+.monster-explosion.show { animation: monsterExplosionCore .85s ease-out; }
+.monster-explosion.show::before { animation: monsterExplosionRing .85s ease-out; }
+.monster-explosion.show::after { animation: monsterExplosionRingWide .85s ease-out; }
+.monster-explosion.show span { animation: monsterShard .85s cubic-bezier(.18,.76,.28,1); }
+.camera-stage.monster-burst-flash::before {
+  position: absolute; inset: 0; z-index: 7; content: "";
+  background: radial-gradient(circle at 50% 48%, rgba(255,229,76,.78), rgba(255,61,98,.2) 28%, transparent 52%);
+  animation: monsterBurstFlash .45s ease-out; pointer-events: none;
+}
 
 .controls-panel, .mission-panel { display: flex; flex-direction: column; gap: 16px; }
 .key-guide { padding: 15px; border: 2px dashed #4c4387; text-align: center; background: #070617; }
@@ -231,6 +271,11 @@ kbd.active { color: #001a1d; border-color: #fff; background: var(--cyan); box-sh
 @keyframes flash { to { opacity: 0; } }
 @keyframes attackGlow { to { box-shadow: 4px 4px 0 #000, 0 0 22px var(--magenta); } }
 @keyframes pixelLoad { 50% { transform: translateY(-8px); background: var(--cyan); } }
+@keyframes monsterExplosionCore { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.2); } 18% { opacity: 1; transform: translate(-50%,-50%) scale(1.25); } 100% { opacity: 0; transform: translate(-50%,-58%) scale(.8); } }
+@keyframes monsterExplosionRing { 0% { opacity: 1; transform: scale(.15); } 100% { opacity: 0; transform: scale(1.65); } }
+@keyframes monsterExplosionRingWide { 0% { opacity: .9; transform: scale(.12); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes monsterShard { 0% { opacity: 1; transform: rotate(calc(var(--i) * 30deg)) translateY(0) scale(1); } 100% { opacity: 0; transform: rotate(calc(var(--i) * 30deg)) translateY(-82px) scale(.25); } }
+@keyframes monsterBurstFlash { 100% { opacity: 0; } }
 
 @media (max-width: 860px) {
   .mode-select, .manual-game-layout, .auto-game-layout { grid-template-columns: 1fr; }
@@ -249,7 +294,7 @@ kbd.active { color: #001a1d; border-color: #fff; background: var(--cyan); box-sh
   .hud-cell { padding: 9px; }.hud-cell strong { font-size: 11px; }.mission-cell strong { font-size: 7px; }
   .manual-hud { grid-template-columns: repeat(2, 1fr); }
   .arcade-button { font-size: 8px; }
-  .manual-mini-map { left: 8px; top: 8px; width: 148px; min-width: 0; padding: 6px; }
+  .manual-mini-map { right: 8px; bottom: 8px; width: 148px; min-width: 0; padding: 6px; }
   .mini-map-title { font-size: 5px; }
   .mini-map-status { font-size: 5px; }
   .crosshair { width: 60px; height: 60px; }.crosshair::before { width: 80px; left: -12px; top: 28px; }.crosshair::after { height: 80px; left: 28px; top: -12px; }.crosshair i { inset: 24px; }

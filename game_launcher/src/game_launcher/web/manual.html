@@ -38,6 +38,11 @@
           <div class="crosshair" aria-hidden="true"><i></i><b></b></div>
           <div class="target-label">TARGET LOCK</div>
           <div id="hit-popup" class="hit-popup">HIT!</div>
+          <div id="monster-explosion" class="monster-explosion" aria-hidden="true">
+            <strong>BOOM!</strong>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
           <div id="camera-overlay" class="setup-overlay camera-loading-overlay">
             <div class="pixel-loader"><i></i><i></i><i></i><i></i></div>
             <strong>CAMERA CONNECTING</strong>
@@ -89,6 +94,9 @@
     let finalElapsedSeconds = 0;
     let completionHandled = false;
     let missionRestarted = false;
+    let attackAvailable = true;
+    let lastKnownKills = null;
+    let lastExplosionAt = 0;
     let manualMapInfo = null;
     let manualMapBitmap = null;
     let manualMapSignatureValue = '';
@@ -124,7 +132,9 @@
     }
 
     function setGameControls(enabled) {
-      document.querySelectorAll('.game-control').forEach(button => { button.disabled = !enabled; });
+      document.querySelectorAll('.game-control').forEach(button => {
+        button.disabled = !enabled || (button.classList.contains('attack-button') && !attackAvailable);
+      });
     }
 
     function cameraLoaded() {
@@ -237,12 +247,38 @@
       }
     }
 
+    function showMonsterExplosion() {
+      try {
+        const now = performance.now();
+        if (now - lastExplosionAt < 450) return;
+        lastExplosionAt = now;
+        const explosion = document.getElementById('monster-explosion');
+        const stage = document.getElementById('camera-stage');
+        explosion.classList.remove('show');
+        stage.classList.remove('monster-burst-flash');
+        void explosion.offsetWidth;
+        explosion.classList.add('show');
+        stage.classList.add('monster-burst-flash');
+        setTimeout(() => {
+          explosion.classList.remove('show');
+          stage.classList.remove('monster-burst-flash');
+        }, 900);
+      } catch (error) {
+        console.warn('Monster explosion failed', error);
+      }
+    }
+
     async function attack() {
       try {
         if (!cameraReady || completionHandled) return;
+        if (!attackAvailable) {
+          showToast('ALL MONSTERS CLEARED');
+          return;
+        }
         pulseAttackInput();
         const result = await api('/api/manual/attack', { method: 'POST' });
         showHit();
+        if (result.ok) showMonsterExplosion();
         showToast(result.ok ? 'DIRECT HIT!' : 'MISS!', !result.ok);
       } catch (error) {
         showToast('ATTACK FAILED', true);
@@ -263,6 +299,8 @@
       try {
         completionHandled = false;
         missionRestarted = false;
+        attackAvailable = true;
+        lastKnownKills = null;
         finalElapsedSeconds = 0;
         runStartedAt = cameraReady ? performance.now() : null;
         document.getElementById('manual-completion-overlay').classList.add('hidden');
@@ -443,6 +481,9 @@
         const data = await api('/api/manual/progress');
         const kills = Number(data.kill_count ?? 0);
         const target = Number(data.target_kill_count ?? 3);
+        if (lastKnownKills !== null && kills > lastKnownKills) showMonsterExplosion();
+        lastKnownKills = kills;
+        attackAvailable = kills < target;
         const labels = {
           HUNTING: ['HUNTING', 'FIND & ATTACK'],
           TARGET_REACHED: ['TARGET CLEAR', 'PORTAL OPENING'],
@@ -454,6 +495,7 @@
         document.getElementById('hud-kill').textContent = `${kills} / ${target}`;
         document.getElementById('hud-status').textContent = display[0];
         document.getElementById('hud-mission').textContent = display[1];
+        setGameControls(cameraReady && !completionHandled);
         if (data.status === 'ESCAPED') completeMission();
       } catch (error) {
         console.warn('HUD refresh failed', error);

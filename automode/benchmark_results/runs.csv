@@ -1,0 +1,3 @@
+run_id,timestamp,map_name,seed,result,total_elapsed_s,time_to_star_s,elapsed_from_star_s,monsters_total,monsters_captured,exit_reached,path_length_m,nav_goal_attempts,nav_goal_failures,stuck_events,recovery_count,planner_plugin,controller_plugin,nav_params_hash,failed_reason,notes
+20260608_153121_42,2026-06-08T15:31:21.411417,unknown,42,aborted,0.0,,,2,0,False,0.0,2,1,0,0,,,,aborted,
+20260608_154301_42,2026-06-08T15:43:01.449790,unknown,42,success,66.2,6.9,59.3,2,2,True,6.386,21,0,1,1,,,,,

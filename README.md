@@ -302,7 +302,7 @@ ros2 launch game_launcher launcher.launch.py \
   web_port:=8081 \
   manual_workspace:="$PROJECT_ROOT/escape_code_2" \
   auto_workspace:="$PROJECT_ROOT/automode" \
-  manual_map:="$PROJECT_ROOT/escape_code_2/cluster.yaml"
+  manual_map:="$PROJECT_ROOT/escape_code_2/speech.yaml"
 ```
 
 접속 주소:
