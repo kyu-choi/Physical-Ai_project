@@ -14,11 +14,22 @@ class ModeManager:
         auto_workspace: str,
         manual_map: str,
         auto_seed: int,
+        auto_nav2_params: str = '',
     ) -> None:
         self.manual_workspace = Path(manual_workspace).expanduser().resolve()
         self.auto_workspace = Path(auto_workspace).expanduser().resolve()
         self.manual_map = str(Path(manual_map).expanduser().resolve()) if manual_map else ''
         self.auto_seed = int(auto_seed)
+        self.auto_nav2_params = (
+            str(Path(auto_nav2_params).expanduser().resolve()) if auto_nav2_params else ''
+        )
+        self.default_auto_nav2_params = (
+            self.auto_workspace
+            / 'src'
+            / 'mansions_of_ros'
+            / 'config'
+            / 'burger.yaml'
+        )
         self._lock = threading.Lock()
         self._process: Optional[subprocess.Popen] = None
         self._mode = 'idle'
@@ -34,6 +45,8 @@ class ModeManager:
                 'pid': self._process.pid if self._process else None,
                 'last_error': self._last_error,
                 'auto_ready': self._auto_ready,
+                'auto_nav2_params': self._active_auto_nav2_params(),
+                'auto_nav2_params_label': self._active_auto_nav2_params_label(),
             }
 
     def start(self, mode: str) -> dict:
@@ -113,9 +126,15 @@ class ModeManager:
             setup_file = workspace / 'install' / 'setup.bash'
             if not setup_file.is_file():
                 raise ValueError(f'Auto workspace is not built: {setup_file}')
+            params_arg = ''
+            if self.auto_nav2_params:
+                params_path = Path(self.auto_nav2_params)
+                if not params_path.is_file():
+                    raise ValueError(f'Auto Nav2 params file does not exist: {params_path}')
+                params_arg = f' nav2_params_file:={self._quote(str(params_path))}'
             launch_command = (
                 'ros2 launch mansions_of_ros full_system.launch.py '
-                f'open_rviz:=false seed:={self.auto_seed}'
+                f'open_rviz:=false seed:={self.auto_seed}{params_arg}'
             )
 
         return (
@@ -167,6 +186,12 @@ class ModeManager:
                 with self._lock:
                     if self._process is process and self._mode == 'auto':
                         self._auto_ready = True
+
+    def _active_auto_nav2_params(self) -> str:
+        return self.auto_nav2_params or str(self.default_auto_nav2_params)
+
+    def _active_auto_nav2_params_label(self) -> str:
+        return Path(self._active_auto_nav2_params()).name
 
     @staticmethod
     def _quote(value: str) -> str:

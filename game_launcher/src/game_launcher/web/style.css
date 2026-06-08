@@ -106,7 +106,8 @@ button { font: inherit; }
 .hud-cell strong { display: block; margin-top: 7px; color: #fff; font: 16px "Press Start 2P", monospace; text-shadow: 0 0 8px rgba(255,255,255,.5); }
 .mission-cell strong { color: var(--yellow); font-size: 10px; line-height: 1.4; }
 
-.manual-game-layout, .auto-game-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, .75fr); gap: 18px; }
+.manual-game-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, .75fr); gap: 18px; }
+.auto-game-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, .75fr); gap: 18px; align-items: stretch; }
 .arcade-panel { padding: 17px; }
 .panel-heading { display: flex; justify-content: space-between; margin-bottom: 12px; color: var(--cyan); font: 8px "Press Start 2P", monospace; }
 .panel-heading strong { color: var(--lime); }
@@ -114,21 +115,40 @@ button { font: inherit; }
 .camera-stage, .map-stage { position: relative; overflow: hidden; border: 3px solid #18143a; background: #010106; }
 .video-frame, .map-frame { display: block; width: 100%; min-height: 0; aspect-ratio: 4/3; object-fit: contain; background: #010106; }
 .camera-grid, .map-vignette { position: absolute; inset: 0; pointer-events: none; }
-.camera-grid { background-image: linear-gradient(rgba(37,244,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(37,244,255,.08) 1px, transparent 1px); background-size: 40px 40px; }
+.camera-grid { z-index: 1; background-image: linear-gradient(rgba(37,244,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(37,244,255,.08) 1px, transparent 1px); background-size: 40px 40px; }
 .map-vignette { box-shadow: inset 0 0 35px #000; }
-.crosshair { position: absolute; left: 50%; top: 50%; width: 82px; height: 82px; border: 2px solid rgba(255,53,98,.75); border-radius: 50%; transform: translate(-50%,-50%); box-shadow: 0 0 13px rgba(255,53,98,.7); }
+.manual-mini-map {
+  position: absolute; left: 14px; top: 14px; z-index: 6; width: min(220px, 38%); min-width: 156px;
+  padding: 8px; border: 2px solid var(--cyan); background: rgba(4, 7, 22, .88);
+  box-shadow: 4px 4px 0 #000, 0 0 18px rgba(37,244,255,.45), inset 0 0 18px rgba(37,244,255,.1);
+  pointer-events: none;
+}
+.mini-map-title { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font: 6px "Press Start 2P", monospace; }
+.mini-map-title span { color: var(--cyan); }
+.mini-map-title strong { color: var(--lime); }
+.manual-mini-map-canvas {
+  display: block; width: 100%; aspect-ratio: 4/3; border: 1px solid #395184; background: #020511;
+  image-rendering: pixelated;
+}
+.mini-map-status {
+  margin-top: 6px; color: var(--yellow); text-align: right; font: 6px "Press Start 2P", monospace;
+  text-shadow: 0 0 8px rgba(255,229,76,.7);
+}
+.crosshair { position: absolute; z-index: 3; left: 50%; top: 50%; width: 82px; height: 82px; border: 2px solid rgba(255,53,98,.75); border-radius: 50%; transform: translate(-50%,-50%); box-shadow: 0 0 13px rgba(255,53,98,.7); }
 .crosshair::before, .crosshair::after { position: absolute; background: var(--red); content: ""; box-shadow: 0 0 6px var(--red); }
 .crosshair::before { width: 110px; height: 2px; left: -16px; top: 39px; }
 .crosshair::after { width: 2px; height: 110px; left: 39px; top: -16px; }
 .crosshair i { position: absolute; inset: 34px; border: 2px solid var(--red); border-radius: 50%; }
-.target-label { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); color: var(--red); font: 8px "Press Start 2P", monospace; text-shadow: 0 0 8px var(--red); }
-.hit-popup { position: absolute; left: 50%; top: 42%; opacity: 0; color: var(--yellow); font: clamp(42px, 10vw, 90px) "Black Ops One", sans-serif; text-shadow: 4px 4px 0 var(--red), 0 0 22px var(--yellow); transform: translate(-50%,-50%) scale(.2) rotate(-12deg); pointer-events: none; }
+.target-label { position: absolute; z-index: 4; left: 50%; bottom: 16px; transform: translateX(-50%); color: var(--red); font: 8px "Press Start 2P", monospace; text-shadow: 0 0 8px var(--red); }
+.hit-popup { position: absolute; z-index: 8; left: 50%; top: 42%; opacity: 0; color: var(--yellow); font: clamp(42px, 10vw, 90px) "Black Ops One", sans-serif; text-shadow: 4px 4px 0 var(--red), 0 0 22px var(--yellow); transform: translate(-50%,-50%) scale(.2) rotate(-12deg); pointer-events: none; }
 .hit-popup.show { animation: hitPop .65s ease-out; }
 .camera-stage.hit-flash::after { position: absolute; inset: 0; content: ""; background: rgba(255,255,255,.7); animation: flash .3s ease-out; }
 
 .controls-panel, .mission-panel { display: flex; flex-direction: column; gap: 16px; }
 .key-guide { padding: 15px; border: 2px dashed #4c4387; text-align: center; background: #070617; }
 .key-row { display: flex; justify-content: center; gap: 7px; margin: 5px; }
+.attack-key-row { align-items: center; margin-top: 12px; color: var(--magenta); font: 7px "Press Start 2P", monospace; }
+.attack-key-row em { font-style: normal; text-shadow: 0 0 8px rgba(255,53,200,.7); }
 kbd { min-width: 36px; padding: 8px; border: 2px solid #7066aa; color: #c9c4ec; background: #18143a; font: 10px "Press Start 2P", monospace; box-shadow: 3px 3px 0 #000; }
 kbd.active { color: #001a1d; border-color: #fff; background: var(--cyan); box-shadow: 0 0 15px var(--cyan); }
 .key-guide span, .system-tip { display: block; margin-top: 12px; color: #8d89ae; font-size: 13px; }
@@ -143,11 +163,43 @@ kbd.active { color: #001a1d; border-color: #fff; background: var(--cyan); box-sh
 .arcade-map-stage { min-height: 560px; }
 .map-frame { height: 560px; aspect-ratio: auto; }
 .arcade-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 13px; color: #aaa4cf; font: 7px "Press Start 2P", monospace; }
+.ranking-panel { display: flex; flex-direction: column; gap: 12px; }
+.ranking-heading { display: flex; justify-content: space-between; gap: 8px; color: var(--cyan); font: 8px "Press Start 2P", monospace; }
+.ranking-heading strong { color: var(--lime); }
+.ranking-card {
+  padding: 15px; border: 2px solid var(--yellow); background: rgba(255,229,76,.06);
+  box-shadow: inset 0 0 18px rgba(255,229,76,.14);
+}
+.ranking-card span { display: block; color: var(--yellow); font: 7px "Press Start 2P", monospace; }
+.ranking-card strong { display: block; margin-top: 12px; color: #fff; font: 22px "Black Ops One", sans-serif; text-shadow: 0 0 14px rgba(255,229,76,.7); }
+.ranking-param {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px; border: 1px solid #3b3477; background: rgba(37,244,255,.05);
+}
+.ranking-param span { color: var(--cyan); font: 6px "Press Start 2P", monospace; }
+.ranking-param strong {
+  max-width: 160px; overflow: hidden; color: var(--yellow); font: 8px "Press Start 2P", monospace;
+  text-align: right; text-overflow: ellipsis; white-space: nowrap;
+}
+.record-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; counter-reset: records; }
+.record-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px;
+  padding: 10px; border: 1px solid #3b3477; background: #09081c; box-shadow: inset 0 0 12px rgba(94,70,210,.12);
+}
+.record-list li span { display: grid; gap: 5px; color: var(--cyan); font: 7px "Press Start 2P", monospace; }
+.record-list li b { font: inherit; }
+.record-list li small {
+  max-width: 130px; overflow: hidden; color: #8d89ae; font: 7px "Courier New", monospace;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.record-list li strong { color: var(--lime); font: 10px "Press Start 2P", monospace; text-shadow: 0 0 8px rgba(128,255,77,.6); }
+.record-list .empty-record { justify-content: center; color: #8d89ae; font: 7px "Press Start 2P", monospace; text-align: center; }
 .mission-card { padding: 20px; border: 2px solid var(--magenta); background: rgba(255,53,200,.06); box-shadow: inset 0 0 20px rgba(255,53,200,.12); }
 .mission-card span { color: var(--magenta); font: 8px "Press Start 2P", monospace; }
 .mission-card strong { display: block; margin-top: 15px; color: #fff; font: 13px/2 "Press Start 2P", monospace; }
 .auto-actions { display: grid; gap: 12px; }
 .system-tip { padding: 14px; border: 1px solid #3b3477; line-height: 1.5; }
+.system-tip.ranking-panel { margin-top: 0; background: #070617; box-shadow: inset 0 0 16px rgba(37,244,255,.08); }
 
 .setup-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 15px; color: #fff; background: rgba(3,3,15,.88); transition: opacity .25s, visibility .25s; }
 .camera-loading-overlay { z-index: 20; }
@@ -197,6 +249,9 @@ kbd.active { color: #001a1d; border-color: #fff; background: var(--cyan); box-sh
   .hud-cell { padding: 9px; }.hud-cell strong { font-size: 11px; }.mission-cell strong { font-size: 7px; }
   .manual-hud { grid-template-columns: repeat(2, 1fr); }
   .arcade-button { font-size: 8px; }
+  .manual-mini-map { left: 8px; top: 8px; width: 148px; min-width: 0; padding: 6px; }
+  .mini-map-title { font-size: 5px; }
+  .mini-map-status { font-size: 5px; }
   .crosshair { width: 60px; height: 60px; }.crosshair::before { width: 80px; left: -12px; top: 28px; }.crosshair::after { height: 80px; left: 28px; top: -12px; }.crosshair i { inset: 24px; }
   .drive-pad { grid-template-columns: repeat(3, 58px); }
   .arcade-map-stage, .map-frame { min-height: 310px; height: 310px; }

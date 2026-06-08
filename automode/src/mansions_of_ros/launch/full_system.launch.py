@@ -14,6 +14,7 @@ mansions_of_ros 전체 시스템 통합 구동 launch 파일.
   ros2 launch mansions_of_ros full_system.launch.py
   ros2 launch mansions_of_ros full_system.launch.py open_rviz:=false seed:=42
   ros2 launch mansions_of_ros full_system.launch.py spawn_x:=2.065 spawn_y:=0.515
+  ros2 launch mansions_of_ros full_system.launch.py nav2_params_file:=/absolute/path/to/nav2_params.yaml
 """
 
 import math
@@ -107,7 +108,8 @@ def generate_launch_description():
     # 리소스 경로 정의
     map_yaml = os.path.join(pkg_mansions, 'map', 'maze_map.yaml')
     world_file = os.path.join(pkg_mansions, 'worlds', 'turtlebot3_maze.world')
-    nav2_params = os.path.join(pkg_mansions, 'config', 'burger.yaml')
+    default_nav2_params = os.path.join(pkg_mansions, 'config', 'burger.yaml')
+    nav2_params_file = LaunchConfiguration('nav2_params_file', default=default_nav2_params)
 
     # T15: launch-time BFS로 스폰 좌표 계산 (spawn_x/y 미지정 시 자동 계산)
     # LaunchConfiguration은 실행 시까지 resolve되지 않으므로 Python에서 직접 계산
@@ -155,7 +157,7 @@ def generate_launch_description():
         package='laser_filters',
         executable='scan_to_scan_filter_chain',
         name='laser_filter',
-        parameters=[nav2_params, {'use_sim_time': use_sim_time}],
+        parameters=[nav2_params_file, {'use_sim_time': use_sim_time}],
         output='screen'
     )
 
@@ -167,7 +169,7 @@ def generate_launch_description():
         launch_arguments={
             'map': map_yaml,
             'use_sim_time': use_sim_time,
-            'params_file': nav2_params
+            'params_file': nav2_params_file
         }.items()
     )
 
@@ -227,6 +229,11 @@ def generate_launch_description():
             'spawn_y',
             default_value='9999.0',
             description='로봇 스폰 Y 좌표 (m). 미지정 시 BFS 자동 계산'
+        ),
+        DeclareLaunchArgument(
+            'nav2_params_file',
+            default_value=default_nav2_params,
+            description='Nav2 parameter YAML. Defaults to mansions_of_ros/config/burger.yaml'
         ),
         gzserver,
         gzclient,

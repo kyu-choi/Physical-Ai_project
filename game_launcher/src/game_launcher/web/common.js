@@ -1,8 +1,15 @@
+const activeApiControllers = new Set();
+let gameConnectionsClosed = false;
+
 async function api(path, options = {}) {
+  if (gameConnectionsClosed) throw new Error('Game connections are closed');
+  const controller = new AbortController();
+  activeApiControllers.add(controller);
   try {
     const response = await fetch(path, {
       headers: { 'Content-Type': 'application/json' },
       ...options,
+      signal: options.signal || controller.signal,
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.detail || body.message || `HTTP ${response.status}`);
@@ -10,6 +17,18 @@ async function api(path, options = {}) {
   } catch (error) {
     console.warn(`[GAME API] ${path}`, error);
     throw error;
+  } finally {
+    activeApiControllers.delete(controller);
+  }
+}
+
+function closeGameConnections() {
+  try {
+    gameConnectionsClosed = true;
+    activeApiControllers.forEach(controller => controller.abort());
+    activeApiControllers.clear();
+  } catch (error) {
+    console.warn('Game connection cleanup failed', error);
   }
 }
 

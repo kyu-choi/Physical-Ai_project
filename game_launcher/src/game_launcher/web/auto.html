@@ -50,7 +50,20 @@
           <button id="start-button" class="arcade-button start-button" disabled onclick="trigger('/api/auto/start', 'MISSION START!')">▶ START MISSION</button>
           <button class="arcade-button secondary" onclick="trigger('/api/auto/reset', 'MISSION RESTARTED')">↻ RESTART</button>
         </div>
-        <div class="system-tip">로봇과 목표물의 현재 위치를 표시합니다. 출구가 활성화되면 맵에서 빛나기 시작합니다.</div>
+        <div class="system-tip ranking-panel">
+          <div class="ranking-heading"><span>AUTO RANK</span><strong>TIME</strong></div>
+          <div class="ranking-card">
+            <span>BEST CLEAR</span>
+            <strong id="best-time">--:--</strong>
+          </div>
+          <div class="ranking-param">
+            <span>NAV2 PARAMS</span>
+            <strong id="nav2-params-name">기본</strong>
+          </div>
+          <ol id="auto-records" class="record-list">
+            <li class="empty-record">NO CLEAR DATA</li>
+          </ol>
+        </div>
       </aside>
     </section>
     <div id="toast" class="toast"></div>
@@ -74,16 +87,56 @@
     let mapBitmap = null;
     let autoReady = false;
     let handledCompletionId = 0;
+    let autoIntervals = [];
+    const AUTO_RECORD_STORAGE_KEY = 'turtlebotMonsterHunt.autoRecords';
+    let activeNav2ParamsLabel = 'burger.yaml';
+    let autoRecords = loadAutoRecords();
 
     function formatTime(seconds) {
       const value = Math.max(0, Number(seconds) || 0);
       return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
     }
 
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[char]));
+    }
+
+    function normalizeParamsLabel(label) {
+      const value = String(label || '').trim();
+      return value || 'burger.yaml';
+    }
+
+    function displayParamsName(label) {
+      const filename = normalizeParamsLabel(label).split(/[\\/]/).pop().toLowerCase();
+      const names = {
+        'burger.yaml': '기본',
+        'burger_astar.yaml': 'A-스타',
+        'burger_dijkstra.yaml': '다익스트라',
+        'burger_smac2d.yaml': 'Smac 2D',
+      };
+      return names[filename] || normalizeParamsLabel(label);
+    }
+
+    function updateNav2ParamsLabel(label) {
+      try {
+        activeNav2ParamsLabel = normalizeParamsLabel(label);
+        document.getElementById('nav2-params-name').textContent = displayParamsName(activeNav2ParamsLabel);
+      } catch (error) {
+        console.warn('Nav2 params label update failed', error);
+      }
+    }
+
     async function refreshReadiness() {
       try {
         const mode = await api('/api/mode/status');
         autoReady = Boolean(mode.running && mode.mode === 'auto' && mode.auto_ready);
+        updateNav2ParamsLabel(mode.auto_nav2_params_label);
         document.getElementById('start-button').disabled = !autoReady;
         document.getElementById('setup-overlay').classList.toggle('hidden', autoReady);
         document.getElementById('system-state').textContent = autoReady ? 'READY' : 'INITIALIZING';
@@ -103,6 +156,9 @@
       } catch (error) {
         console.warn(error);
       }
+      autoIntervals.forEach(timer => clearInterval(timer));
+      autoIntervals = [];
+      closeGameConnections();
       document.body.innerHTML = '<main class="game-over-screen"><span>GAME OVER</span><h1>THANKS FOR PLAYING</h1><p>ROS SYSTEM CLEANUP...</p></main>';
       setTimeout(() => {
         window.open('', '_self');
@@ -124,6 +180,69 @@
       document.getElementById('completion-overlay').classList.add('hidden');
     }
 
+    function loadAutoRecords() {
+      try {
+        const raw = window.localStorage.getItem(AUTO_RECORD_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .map(record => ({
+            time: Number(record.time),
+            paramsLabel: normalizeParamsLabel(record.paramsLabel),
+            savedAt: record.savedAt || '',
+          }))
+          .filter(record => Number.isFinite(record.time) && record.time >= 0);
+      } catch (error) {
+        console.warn('Auto record loading failed', error);
+        return [];
+      }
+    }
+
+    function saveAutoRecords() {
+      try {
+        window.localStorage.setItem(AUTO_RECORD_STORAGE_KEY, JSON.stringify(autoRecords));
+      } catch (error) {
+        console.warn('Auto record saving failed', error);
+      }
+    }
+
+    function renderAutoRecords() {
+      try {
+        const list = document.getElementById('auto-records');
+        const bestTime = document.getElementById('best-time');
+        if (!autoRecords.length) {
+          list.innerHTML = '<li class="empty-record">NO CLEAR DATA</li>';
+          bestTime.textContent = '--:--';
+          return;
+        }
+
+        const best = autoRecords.reduce((fastest, record) => Math.min(fastest, record.time), Infinity);
+        bestTime.textContent = formatTime(best);
+        list.innerHTML = autoRecords.map((record, index) => (
+          `<li><span><b>RUN ${String(index + 1).padStart(2, '0')}</b><small>${escapeHtml(displayParamsName(record.paramsLabel))}</small></span><strong>${formatTime(record.time)}</strong></li>`
+        )).join('');
+      } catch (error) {
+        console.warn('Auto record rendering failed', error);
+      }
+    }
+
+    function addAutoRecord(seconds) {
+      try {
+        const time = Math.max(0, Number(seconds) || 0);
+        autoRecords.push({
+          time,
+          paramsLabel: activeNav2ParamsLabel,
+          savedAt: new Date().toISOString(),
+        });
+        autoRecords = autoRecords.slice(-50);
+        saveAutoRecords();
+        renderAutoRecords();
+      } catch (error) {
+        console.warn('Auto record update failed', error);
+      }
+    }
+
     function refreshCompletion(data) {
       const completionId = Number(data.completion_id) || 0;
       if (!completionId) return;
@@ -131,6 +250,7 @@
       const overlay = document.getElementById('completion-overlay');
       if (completionId > handledCompletionId) {
         handledCompletionId = completionId;
+        addAutoRecord(data.completion_elapsed_time);
         document.getElementById('completion-time').textContent = formatTime(data.completion_elapsed_time);
         overlay.classList.remove('hidden');
       }
@@ -298,12 +418,15 @@
       }
     }
 
+    renderAutoRecords();
     refresh();
     refreshReadiness();
     loadMap();
-    setInterval(refresh, 500);
-    setInterval(refreshReadiness, 500);
-    setInterval(() => { if (!mapInfo) loadMap(); drawScene(); }, 120);
+    autoIntervals = [
+      setInterval(refresh, 500),
+      setInterval(refreshReadiness, 500),
+      setInterval(() => { if (!mapInfo) loadMap(); drawScene(); }, 120),
+    ];
   </script>
 </body>
 </html>

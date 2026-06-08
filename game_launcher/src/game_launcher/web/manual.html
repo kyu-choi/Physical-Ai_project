@@ -29,6 +29,11 @@
         <div class="panel-heading"><span>● LIVE FEED</span><strong>CAM-01</strong></div>
         <div id="camera-stage" class="camera-stage">
           <img id="robot-camera" class="video-frame" src="/api/manual/video" alt="Robot camera stream">
+          <div class="manual-mini-map" aria-label="RViz map player preview">
+            <div class="mini-map-title"><span>RVIZ MAP</span><strong>PLAYER ONLY</strong></div>
+            <canvas id="manual-mini-map" class="manual-mini-map-canvas"></canvas>
+            <div id="manual-mini-map-status" class="mini-map-status">MAP SYNC...</div>
+          </div>
           <div class="camera-grid"></div>
           <div class="crosshair" aria-hidden="true"><i></i><b></b></div>
           <div class="target-label">TARGET LOCK</div>
@@ -46,7 +51,8 @@
         <div class="key-guide">
           <div class="key-row"><kbd data-key="w">W</kbd></div>
           <div class="key-row"><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd></div>
-          <span>WASD 또는 방향키 · SPACE 정지</span>
+          <div class="key-row attack-key-row"><kbd data-key="f">F</kbd><em>ATTACK</em></div>
+          <span>WASD 또는 방향키 · F 공격 · SPACE 정지</span>
         </div>
         <div class="pressed-key">INPUT <strong id="pressed-key">READY</strong></div>
         <div class="drive-pad">
@@ -83,8 +89,13 @@
     let finalElapsedSeconds = 0;
     let completionHandled = false;
     let missionRestarted = false;
+    let manualMapInfo = null;
+    let manualMapBitmap = null;
+    let manualMapSignatureValue = '';
     const pressedKey = document.getElementById('pressed-key');
     const robotCamera = document.getElementById('robot-camera');
+    const miniMapCanvas = document.getElementById('manual-mini-map');
+    const miniMapContext = miniMapCanvas.getContext('2d');
     const keyMap = {
       w: [0.18, 0, 'W'], ArrowUp: [0.18, 0, 'W'],
       s: [-0.18, 0, 'S'], ArrowDown: [-0.18, 0, 'S'],
@@ -158,8 +169,26 @@
     }
 
     function setInput(label) {
-      pressedKey.textContent = label;
-      document.querySelectorAll('kbd').forEach(key => key.classList.toggle('active', key.dataset.key.toUpperCase() === label));
+      const normalized = String(label).toUpperCase();
+      pressedKey.textContent = normalized;
+      document.querySelectorAll('kbd').forEach(key => key.classList.toggle('active', key.dataset.key.toUpperCase() === normalized));
+    }
+
+    function pulseAttackInput() {
+      try {
+        pressedKey.textContent = 'FIRE';
+        const key = document.querySelector('kbd[data-key="f"]');
+        if (!key) return;
+        key.classList.remove('active');
+        void key.offsetWidth;
+        key.classList.add('active');
+        setTimeout(() => {
+          key.classList.remove('active');
+          if (!driveTimer && !completionHandled) pressedKey.textContent = 'READY';
+        }, 220);
+      } catch (error) {
+        console.warn('Attack input pulse failed', error);
+      }
     }
 
     function startDrive(linear, angular, label = 'MOVE') {
@@ -211,6 +240,7 @@
     async function attack() {
       try {
         if (!cameraReady || completionHandled) return;
+        pulseAttackInput();
         const result = await api('/api/manual/attack', { method: 'POST' });
         showHit();
         showToast(result.ok ? 'DIRECT HIT!' : 'MISS!', !result.ok);
@@ -289,6 +319,125 @@
       await restartAfterCompletion();
     }
 
+    function mapSignature(map) {
+      const origin = map.origin || {};
+      return [
+        map.width,
+        map.height,
+        map.resolution,
+        origin.x,
+        origin.y,
+        origin.yaw,
+        map.source || 'topic',
+      ].join(':');
+    }
+
+    async function refreshManualMiniMap() {
+      try {
+        const map = await api('/api/auto/map');
+        const status = document.getElementById('manual-mini-map-status');
+        if (!map.available) {
+          status.textContent = 'NO MAP';
+          return;
+        }
+
+        const signature = mapSignature(map);
+        if (signature === manualMapSignatureValue) return;
+        manualMapSignatureValue = signature;
+        manualMapInfo = map;
+
+        const source = document.createElement('canvas');
+        source.width = map.width;
+        source.height = map.height;
+        const sourceContext = source.getContext('2d');
+        const image = sourceContext.createImageData(map.width, map.height);
+        for (let y = 0; y < map.height; y += 1) {
+          for (let x = 0; x < map.width; x += 1) {
+            const value = map.data[y * map.width + x];
+            const wall = value > 50;
+            const unknown = value < 0;
+            const color = wall ? [9, 19, 42] : unknown ? [12, 10, 28] : [28, 52, 70];
+            const canvasY = map.height - 1 - y;
+            const offset = (canvasY * map.width + x) * 4;
+            image.data[offset] = color[0];
+            image.data[offset + 1] = color[1];
+            image.data[offset + 2] = color[2];
+            image.data[offset + 3] = 255;
+          }
+        }
+        sourceContext.putImageData(image, 0, 0);
+        manualMapBitmap = source;
+        status.textContent = 'MAP ONLINE';
+      } catch (error) {
+        document.getElementById('manual-mini-map-status').textContent = 'MAP ERROR';
+        console.warn('Manual mini map loading failed', error);
+      }
+    }
+
+    function manualWorldToMap(x, y) {
+      const dx = x - manualMapInfo.origin.x;
+      const dy = y - manualMapInfo.origin.y;
+      const c = Math.cos(-manualMapInfo.origin.yaw);
+      const s = Math.sin(-manualMapInfo.origin.yaw);
+      return {
+        x: (c * dx - s * dy) / manualMapInfo.resolution,
+        y: manualMapInfo.height - ((s * dx + c * dy) / manualMapInfo.resolution),
+      };
+    }
+
+    function drawManualPlayer(robot) {
+      if (!robot) return false;
+      const point = manualWorldToMap(robot.x, robot.y);
+      miniMapContext.save();
+      miniMapContext.translate(point.x, point.y);
+      miniMapContext.rotate(-(robot.yaw - manualMapInfo.origin.yaw));
+      miniMapContext.shadowColor = '#25f4ff';
+      miniMapContext.shadowBlur = 10;
+      miniMapContext.fillStyle = '#25f4ff';
+      miniMapContext.strokeStyle = '#ffffff';
+      miniMapContext.lineWidth = 1.4;
+      miniMapContext.beginPath();
+      miniMapContext.moveTo(8, 0);
+      miniMapContext.lineTo(-6, -5);
+      miniMapContext.lineTo(-3, 0);
+      miniMapContext.lineTo(-6, 5);
+      miniMapContext.closePath();
+      miniMapContext.fill();
+      miniMapContext.stroke();
+      miniMapContext.restore();
+      return true;
+    }
+
+    async function drawManualMiniMap() {
+      if (!manualMapInfo || !manualMapBitmap) return;
+      try {
+        const scene = await api('/api/auto/scene');
+        const width = miniMapCanvas.clientWidth;
+        const height = miniMapCanvas.clientHeight;
+        const ratio = window.devicePixelRatio || 1;
+        const scale = Math.min(width / manualMapInfo.width, height / manualMapInfo.height);
+        miniMapCanvas.width = Math.max(1, Math.round(width * ratio));
+        miniMapCanvas.height = Math.max(1, Math.round(height * ratio));
+        miniMapContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+        miniMapContext.clearRect(0, 0, width, height);
+        miniMapContext.setTransform(
+          ratio * scale,
+          0,
+          0,
+          ratio * scale,
+          ratio * (width - manualMapInfo.width * scale) / 2,
+          ratio * (height - manualMapInfo.height * scale) / 2,
+        );
+        miniMapContext.imageSmoothingEnabled = false;
+        miniMapContext.drawImage(manualMapBitmap, 0, 0);
+        const hasRobot = drawManualPlayer(scene.robot);
+        document.getElementById('manual-mini-map-status').textContent = hasRobot ? 'PLAYER LOCK' : 'NO PLAYER';
+      } catch (error) {
+        document.getElementById('manual-mini-map-status').textContent = 'POSE WAIT';
+        console.warn('Manual mini map drawing failed', error);
+      }
+    }
+
     async function refreshHud() {
       try {
         const data = await api('/api/manual/progress');
@@ -313,6 +462,12 @@
 
     document.addEventListener('keydown', event => {
       try {
+        if (String(event.key).toLowerCase() === 'f') {
+          if (event.repeat) return;
+          event.preventDefault();
+          attack();
+          return;
+        }
         if (event.repeat || !keyMap[event.key]) return;
         event.preventDefault();
         startDrive(...keyMap[event.key]);
@@ -330,8 +485,11 @@
     });
 
     refreshHud();
+    refreshManualMiniMap();
     progressTimer = setInterval(refreshHud, 500);
     clockTimer = setInterval(updateClock, 200);
+    setInterval(refreshManualMiniMap, 1200);
+    setInterval(drawManualMiniMap, 180);
   </script>
 </body>
 </html>

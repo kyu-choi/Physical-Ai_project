@@ -312,7 +312,12 @@ class WebRosBridge(Node):
         return {'ok': bool(response.success), 'message': response.message}
 
 
-def create_app(node: WebRosBridge, modes: ModeManager, web_dir: Path) -> FastAPI:
+def create_app(
+    node: WebRosBridge,
+    modes: ModeManager,
+    web_dir: Path,
+    shutdown_event: threading.Event,
+) -> FastAPI:
     app = FastAPI(title='TurtleBot Game Launcher')
 
     @app.get('/')
@@ -353,25 +358,30 @@ def create_app(node: WebRosBridge, modes: ModeManager, web_dir: Path) -> FastAPI
     @app.post('/api/system/shutdown')
     def shutdown_system():
         def worker():
-            time.sleep(0.6)
             launch_parent_pid = os.getppid()
-            node.publish_velocity(0.0, 0.0)
-            modes.stop()
-            clean_script = modes.auto_workspace / 'clean_ros.sh'
-            if clean_script.is_file():
-                try:
-                    subprocess.run(
-                        ['bash', str(clean_script)],
-                        cwd=str(modes.auto_workspace),
-                        timeout=40,
-                        check=False,
-                    )
-                except subprocess.TimeoutExpired:
-                    node.get_logger().warning('clean_ros.sh timed out')
             try:
-                os.kill(launch_parent_pid, signal.SIGINT)
-            except OSError:
-                pass
+                time.sleep(0.6)
+                node.publish_velocity(0.0, 0.0)
+                modes.stop()
+                clean_script = modes.auto_workspace / 'clean_ros.sh'
+                if clean_script.is_file():
+                    try:
+                        subprocess.run(
+                            ['bash', str(clean_script)],
+                            cwd=str(modes.auto_workspace),
+                            timeout=40,
+                            check=False,
+                        )
+                    except subprocess.TimeoutExpired:
+                        node.get_logger().warning('clean_ros.sh timed out')
+            except Exception as exc:
+                node.get_logger().error(f'System shutdown cleanup failed: {exc}')
+            finally:
+                try:
+                    os.kill(launch_parent_pid, signal.SIGINT)
+                except OSError:
+                    pass
+                shutdown_event.set()
 
         threading.Thread(target=worker, daemon=True).start()
         return {'ok': True}
@@ -444,6 +454,7 @@ def main(args=None) -> None:
     node.declare_parameter('auto_workspace', '')
     node.declare_parameter('manual_map', '')
     node.declare_parameter('auto_seed', 42)
+    node.declare_parameter('auto_nav2_params', '')
 
     web_dir = Path(get_package_share_directory('game_launcher')) / 'web'
     modes = ModeManager(
@@ -451,6 +462,7 @@ def main(args=None) -> None:
         node.get_parameter('auto_workspace').value,
         node.get_parameter('manual_map').value,
         node.get_parameter('auto_seed').value,
+        node.get_parameter('auto_nav2_params').value,
     )
     node.load_map_yaml(
         Path(node.get_parameter('auto_workspace').value)
@@ -462,10 +474,23 @@ def main(args=None) -> None:
 
     spin_thread = threading.Thread(target=rclpy.spin, args=(node,), daemon=True)
     spin_thread.start()
-    app = create_app(node, modes, web_dir)
+    shutdown_event = threading.Event()
+    app = create_app(node, modes, web_dir, shutdown_event)
+    config = uvicorn.Config(
+        app,
+        host='0.0.0.0',
+        port=int(node.get_parameter('web_port').value),
+    )
+    server = uvicorn.Server(config)
+
+    def shutdown_watcher() -> None:
+        shutdown_event.wait()
+        server.should_exit = True
+
+    threading.Thread(target=shutdown_watcher, daemon=True).start()
 
     try:
-        uvicorn.run(app, host='0.0.0.0', port=int(node.get_parameter('web_port').value))
+        server.run()
     finally:
         modes.close()
         node.destroy_node()

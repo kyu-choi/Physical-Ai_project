@@ -19,6 +19,7 @@ def generate_launch_description():
     auto_workspace = LaunchConfiguration('auto_workspace')
     manual_map = LaunchConfiguration('manual_map')
     auto_seed = LaunchConfiguration('auto_seed')
+    auto_nav2_params = LaunchConfiguration('auto_nav2_params')
     open_browser = LaunchConfiguration('open_browser')
 
     server = Node(
@@ -32,6 +33,7 @@ def generate_launch_description():
             'auto_workspace': auto_workspace,
             'manual_map': manual_map,
             'auto_seed': ParameterValue(auto_seed, value_type=int),
+            'auto_nav2_params': auto_nav2_params,
         }],
     )
 
@@ -62,6 +64,11 @@ def generate_launch_description():
             description='Absolute map YAML path required by manual mode.',
         ),
         DeclareLaunchArgument('auto_seed', default_value='42'),
+        DeclareLaunchArgument(
+            'auto_nav2_params',
+            default_value='',
+            description='Optional Nav2 params YAML for auto mode. Empty uses mansions_of_ros/config/burger.yaml.',
+        ),
         DeclareLaunchArgument('open_browser', default_value='true'),
         server,
         browser,
