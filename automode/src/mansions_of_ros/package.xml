@@ -4,7 +4,7 @@
   <name>mansions_of_ros</name>
   <version>0.1.0</version>
   <description>Mansions of ROS - PacBot Escape: TurtleBot3 pacman-style autonomous game</description>
-  <maintainer email="user@example.com">user</maintainer>
+  <maintainer email="kyu-choi@users.noreply.github.com">kyu-choi</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>

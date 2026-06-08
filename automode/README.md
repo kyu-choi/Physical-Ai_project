@@ -129,5 +129,8 @@ ros2 service call /game/reset std_srvs/srv/Trigger {}
   ```
 ---
 
-#### nav2 param 적용 미구현
-- TODO: param 알고리즘 바꿔 넣었더니 local/global costmap 에러 발생. 그래서 롤백(넣는 규칙 찾기)
+## Known Limitations
+
+- Nav2 파라미터 프로필을 변경할 때는 local/global costmap 설정이 현재 맵과 센서 토픽에 맞는지 함께 검증해야 합니다.
+- 플래너 성능 비교는 동일한 `seed`, 맵, `nav_params_hash` 조건에서 성공한 반복 실행 결과를 기준으로 해야 합니다.
+- 현재 `benchmark_results/runs.csv`는 계측 파이프라인 확인용 샘플을 포함하며, 통계적 비교를 위해서는 추가 반복 실행이 필요합니다.

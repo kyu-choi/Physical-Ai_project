@@ -4,7 +4,7 @@
   <name>game_launcher</name>
   <version>0.1.0</version>
   <description>Unified web launcher for manual and autonomous TurtleBot game modes.</description>
-  <maintainer email="user@example.com">kyu-choi</maintainer>
+  <maintainer email="kyu-choi@users.noreply.github.com">kyu-choi</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_python</buildtool_depend>

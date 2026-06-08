@@ -20,7 +20,7 @@ setup(
     install_requires=['setuptools', 'fastapi', 'uvicorn'],
     zip_safe=True,
     maintainer='kyu-choi',
-    maintainer_email='user@example.com',
+    maintainer_email='kyu-choi@users.noreply.github.com',
     description='Unified web launcher for manual and autonomous TurtleBot game modes.',
     license='Apache-2.0',
     entry_points={

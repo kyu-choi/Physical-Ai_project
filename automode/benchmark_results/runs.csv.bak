@@ -1,9 +1,0 @@
-run_id,timestamp,map_name,seed,result,total_elapsed_s,time_to_star_s,monsters_total,monsters_captured,exit_reached,path_length_m,nav_goal_attempts,nav_goal_failures,stuck_events,recovery_count,notes
-20260605_143858_0,2026-06-05T14:38:58.524567,unknown,0,failed,90.1,5.0,2,3,False,11.542,1974,1973,2,1,
-20260605_143858_42,2026-06-05T14:38:58.525515,unknown,42,failed,90.1,5.0,2,3,False,11.544,1974,1973,2,1,
-20260606_124946_42,2026-06-06T12:49:46.844885,unknown,42,failed,90.0,,2,0,False,15.28,3,2,5,36,
-20260606_125519_42,2026-06-06T12:55:19.658079,unknown,42,failed,90.0,15.7,2,0,False,17.992,8,0,0,2,
-20260606_160518_0,2026-06-06T16:05:18.221794,unknown,0,aborted,0.0,,2,0,False,0.0,0,0,0,0,
-20260606_160518_0,2026-06-06T16:05:18.221753,unknown,0,aborted,0.0,,2,0,False,0.0,0,0,0,0,
-20260606_160518_0,2026-06-06T16:05:18.222240,unknown,0,aborted,0.0,,2,0,False,0.0,0,0,0,0,
-20260606_161313_0,2026-06-06T16:13:13.706672,unknown,0,aborted,0.0,,2,0,False,0.0,0,0,0,0,

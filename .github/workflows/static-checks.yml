@@ -1,0 +1,37 @@
+name: Static checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  repository-checks:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Python syntax
+        run: |
+          python3 -m compileall -q \
+            automode/src/mansions_of_ros/mansions_of_ros \
+            escape_code_2/src/turtlebot_manual_hunt/turtlebot_manual_hunt \
+            game_launcher/src/game_launcher/game_launcher \
+            game_launcher/src/game_launcher/launch
+
+      - name: Check ROS package manifests
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          for path in Path('.').glob('**/package.xml'):
+              ElementTree.parse(path)
+              print(f'valid: {path}')
+          PY
+
+      - name: Reject generated files
+        run: |
+          if git ls-files | grep -E '(^|/)(build|install|log|__pycache__|\.vs|obj|bin)/|\.pyc$|\.suo$|\.user$'; then
+            echo "Generated files must not be committed."
+            exit 1
+          fi
